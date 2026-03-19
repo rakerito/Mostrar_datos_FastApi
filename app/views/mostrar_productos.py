@@ -10,7 +10,7 @@ def products_view(page: ft.Page) -> ft.Control:
     total_items = 0
     total_text = ft.Text("Total de productos: (cargando...)", style=Textos_estilos.H4)
     
-    # Encabezados (Imagen 1)
+
     columnas = [
         ft.DataColumn(label=ft.Text("Nombre", style=Textos_estilos.H4)),
         ft.DataColumn(label=ft.Text("Cantidad", style=Textos_estilos.H4)),
@@ -19,29 +19,62 @@ def products_view(page: ft.Page) -> ft.Control:
         ft.DataColumn(label=ft.Text("Max", style=Textos_estilos.H4)),
     ]
     
-    # Se definen las filas de la tabla (Imagen 2)
-    data = []
-    data.append(
-        ft.DataRow(
-            cells=[
-                ft.DataCell(ft.Text("nombre1...")),
-                ft.DataCell(ft.Text("cantidad1...")),
-                ft.DataCell(ft.Text("ingreso1...")),
-                ft.DataCell(ft.Text("min1...")),
-                ft.DataCell(ft.Text("max1...")),
-            ]
-        )
-    )
+    data = [
+        ft.DataRow(cells=[ft.DataCell(ft.Text("...")) for _ in range(5)])
+    ]
     
-    # Se crea la tabla con estilos (Imagen 2 e Imagen 6)
     tabla = ft.DataTable(
         columns=columnas,
         rows=data,
         width=900,
         heading_row_height=60,
-        heading_row_color=Colors.BG, # Aplica el fondo oscuro de la Imagen 6
+        heading_row_color=Colors.BG, 
         data_row_max_height=60,
         data_row_min_height=48
     )
+
+
+    async def actualizar_data():
+        nonlocal rows_data, total_items
+        try:
     
-    return tabla
+            data_api = list_products(limit=500, offset=0) 
+            total_items = int(data_api.get("total", 0))
+            
+       
+            total_text.value = f"Total de productos: {total_items}"
+            
+        
+            rows_data = data_api.get("items", []) or []
+          
+            actualizar_filas()
+        except Exception as ex:
+            await show_snackbar(page, "Error", str(ex), bgcolor=Colors.DANGER)
+
+    def actualizar_filas():
+        nuevas_filas = []
+        for p in rows_data:
+            nuevas_filas.append(
+                ft.DataRow(
+                    cells=[
+                        ft.DataCell(ft.Text(p.get("name", ""))),
+                        ft.DataCell(ft.Text(str(p.get("quantity", "")))),
+                        ft.DataCell(ft.Text(p.get("ingreso_date", "") or "")),
+                        ft.DataCell(ft.Text(str(p.get("min_stock", "")))),
+                        ft.DataCell(ft.Text(str(p.get("max_stock", "")))),
+                    ]
+                )
+            )
+
+        tabla.rows = nuevas_filas
+        page.update()
+
+    page.run_task(actualizar_data)
+
+    return ft.Column(
+        controls=[
+            total_text,
+            tabla
+        ],
+        scroll=ft.ScrollMode.ADAPTIVE
+    )
